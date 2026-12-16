@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "apps": [
+    {
+      "id": "esp-termostat",
+      "name": "ESP Termostat",
+      "category": "esp32",
+      "description": "Experimentální dvojice řídicích jednotek s vlastními teplotními sondami.",
+      "version": "0.1.0",
+      "kind": "link",
+      "repository": "https://github.com/Jirkas-prog/esp-termostat",
+      "installUrl": "https://github.com/Jirkas-prog/esp-termostat#sestaven%C3%AD-a-nastaven%C3%AD",
+      "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/esp-termostat/main/store/esp-termostat/icon.png",
+      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/esp-termostat/main/store/esp-termostat/preview.jpg"
+    }
+  ]
+}
