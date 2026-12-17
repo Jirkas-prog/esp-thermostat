@@ -1,4 +1,4 @@
-set(src app.cpp sensor.cpp relay.cpp ui.cpp storage.cpp ../common/core.cpp)
+set(src app.cpp sensor.cpp relay.cpp ui.cpp ui_language.cpp storage.cpp ../common/core.cpp)
 if(IDF_TARGET STREQUAL "esp32c6")
   list(APPEND src zigbee.cpp)
 else()

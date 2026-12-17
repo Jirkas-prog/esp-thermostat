@@ -15,6 +15,7 @@ bool storage_init(Stored &s) {
     nvsReady=err==ESP_OK;
     if (!nvsReady) { ESP_LOGE("storage","NVS unavailable: %s",esp_err_to_name(err)); return false; }
     nvs_handle_t h;
+    load_ui_language();
     if (nvs_open("thermo",NVS_READWRITE,&h)!=ESP_OK) return false;
     Stored loaded; size_t size=sizeof(loaded);
     err=nvs_get_blob(h,"settings",&loaded,&size); nvs_close(h);
@@ -41,15 +42,21 @@ static bool integer(const cJSON *v,int low,int high,int &out) {
     if (!cJSON_IsNumber(v) || !std::isfinite(v->valuedouble) || v->valuedouble<low || v->valuedouble>high || std::floor(v->valuedouble)!=v->valuedouble) return false;
     out=int(v->valuedouble); return true;
 }
+static const char *console_text(const char *english,const char *czech) {
+    return ui_language()==UiLanguage::English ? english : czech;
+}
 static void console_line(const char *line) {
     cJSON *doc=cJSON_Parse(line);
-    if (!cJSON_IsObject(doc) || cJSON_GetArraySize(doc)!=1) { puts("ERR: one JSON command required"); cJSON_Delete(doc); return; }
+    if (!cJSON_IsObject(doc) || cJSON_GetArraySize(doc)!=1) { puts(console_text("ERR: one JSON command required","ERR: je vyzadovan jeden JSON prikaz")); cJSON_Delete(doc); return; }
     const cJSON *v=doc->child; bool ok=false; Command c{};
     if (!strcmp(v->string,"status") && cJSON_IsTrue(v)) {
         char *json=snapshot_json(snapshot()); if (json) { puts(json); cJSON_free(json); } ok=true;
+    } else if (!strcmp(v->string,"language") && cJSON_IsString(v)) {
+        UiLanguage chosen;
+        ok=parse_ui_language(v->valuestring,chosen) && set_ui_language(chosen);
     } else if (!strcmp(v->string,"network") && cJSON_IsObject(v)) {
         char *json=cJSON_PrintUnformatted(v); if (json) { ok=network_save(json); cJSON_free(json); }
-        if (ok) puts("Network stored; restart with pump protected to apply.");
+        if (ok) puts(console_text("Network stored; restart with pump protected to apply.","Sit ulozena; pro pouziti restartujte s chranenym cerpadlem."));
     } else if (!strcmp(v->string,"manual") && cJSON_IsTrue(v)) {
         c.type=CommandType::Manual; ok=NodeId==1 && command(c);
     } else if (!strcmp(v->string,"commission") && cJSON_IsTrue(v)) {
@@ -76,7 +83,7 @@ static void console_line(const char *line) {
         }
         ok=ok && valid(c.settings) && command(c);
     }
-    puts(ok?"OK: accepted (check saved/sync status)":"ERR: rejected"); cJSON_Delete(doc);
+    puts(ok?console_text("OK: accepted (check saved/sync status)","OK: prijato (overte ulozeni a synchronizaci)"):console_text("ERR: rejected","ERR: odmitnuto")); cJSON_Delete(doc);
 }
 static void console_task(void *) {
     char line[600]; size_t used=0; bool overflow=false;
@@ -85,7 +92,7 @@ static void console_task(void *) {
         if (c==EOF) { clearerr(stdin); vTaskDelay(pdMS_TO_TICKS(50)); continue; }
         if (c=='\n' || c=='\r') {
             if (used && !overflow) { line[used]=0; console_line(line); }
-            else if (overflow) puts("ERR: command too long");
+            else if (overflow) puts(console_text("ERR: command too long","ERR: prikaz je prilis dlouhy"));
             used=0; overflow=false;
         } else if (c>=32 && c<127) {
             if (used<sizeof(line)-1) line[used++]=char(c); else overflow=true;
@@ -112,7 +119,7 @@ static void node_json(cJSON *obj,const Frame &f,bool available) {
 }
 char *snapshot_json(const Snapshot &s) {
     cJSON *j=cJSON_CreateObject(); if (!j) return nullptr;
-    cJSON_AddStringToObject(j,"firmware","0.1.0");
+    cJSON_AddStringToObject(j,"firmware","0.1.1");
     cJSON_AddStringToObject(j,"node",s.self.node==1?"A":"B");
     cJSON_AddNumberToObject(j,"sequence",s.self.sequence);
     node_json(cJSON_AddObjectToObject(j,"local"),s.self,true);

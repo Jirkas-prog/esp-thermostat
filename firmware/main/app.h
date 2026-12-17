@@ -1,5 +1,6 @@
 #pragma once
 #include "core.h"
+#include "ui_language.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"

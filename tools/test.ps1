@@ -12,6 +12,14 @@ call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul
 cl /nologo /W4 /WX /D_CRT_SECURE_NO_WARNINGS /EHsc /std:c++17 /utf-8 /I"$root\common" "$root\tests\control_tests.cpp" "$root\common\core.cpp" /Fo"$out\\" /Fe"$out\core.exe"
 if errorlevel 1 exit /b 1
 "$out\core.exe" "$out\telemetry.bin"
+if errorlevel 1 exit /b 1
+cl /nologo /W4 /WX /D_CRT_SECURE_NO_WARNINGS /EHsc /std:c++17 /utf-8 /I"$root\common" /I"$root\firmware\main" "$root\tests\language_tests.cpp" /Fo"$out\\" /Fe"$out\language.exe"
+if errorlevel 1 exit /b 1
+"$out\language.exe" "$out"
+if errorlevel 1 exit /b 1
+cl /nologo /W4 /WX /EHsc /std:c++17 /utf-8 /I"$root\common" /I"$root\tests" "$root\tests\language_store_tests.cpp" /Fo"$out\\" /Fe"$out\language-store.exe"
+if errorlevel 1 exit /b 1
+"$out\language-store.exe"
 "@ -replace "`r?`n", "`r`n" | Set-Content -LiteralPath $batch -Encoding utf8NoBOM
 & cmd /c $batch
 if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }

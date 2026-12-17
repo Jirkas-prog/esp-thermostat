@@ -2,7 +2,8 @@ param(
   [ValidateSet('tdisplay','c3','c6')][string]$Board = 'tdisplay',
   [string]$IdfPath = 'C:\Espressif\frameworks\esp-idf-v5.3.1',
   [string]$ToolsPath = 'C:\Espressif',
-  [string]$PythonEnv = 'C:\Espressif\python_env\idf5.3_py3.11_env'
+  [string]$PythonEnv = 'C:\Espressif\python_env\idf5.3_py3.11_env',
+  [string]$StageRoot = ''
 )
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -14,7 +15,8 @@ $env:PYTHONUTF8 = '1'
 . (Join-Path $IdfPath 'export.ps1')
 $target = @{tdisplay='esp32'; c3='esp32c3'; c6='esp32c6'}[$Board]
 # Dedicated ASCII build path; no source changes in the reference projects.
-$stage = Join-Path $ToolsPath "thermostat-40\$Board"
+if (-not $StageRoot) { $StageRoot = Join-Path $project 'build\idf' }
+$stage = Join-Path $StageRoot $Board
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 foreach ($name in @('CMakeLists.txt','sdkconfig.defaults','sdkconfig.defaults.esp32c6','sdkconfig.defaults.esp32c3','partitions.csv','main')) {
   Copy-Item -LiteralPath (Join-Path "$project\firmware" $name) -Destination $stage -Recurse -Force

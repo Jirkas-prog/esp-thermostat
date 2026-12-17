@@ -11,14 +11,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 for board, chip_id, boot_offset in [('tdisplay', 0, 0x1000), ('c3', 5, 0), ('c6', 13, 0)]:
-    release = root / 'releases' / '0.1.0' / board
+    release = root / 'releases' / '0.1.1' / board
     manifest = json.loads((release / 'manifest.json').read_text())
     for name, expected in manifest['sha256'].items():
         assert digest(release / name) == expected, (board, name)
     for name, expected in manifest['source_sha256'].items():
         assert digest(root / name) == expected, ('outdated source', board, name)
         stage_name = name.removeprefix('firmware/') if name.startswith('firmware/') else name
-        assert digest(Path('C:/Espressif/thermostat-40') / board / stage_name) == expected, ('stale build', board, name)
+        assert digest((root / 'build' / 'idf') / board / stage_name) == expected, ('stale build', board, name)
     image = (release / 'esp_termostat.bin').read_bytes()
     assert image[0] == 0xe9 and struct.unpack_from('<H', image, 12)[0] == chip_id
     factory = (release / 'factory.bin').read_bytes()

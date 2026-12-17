@@ -5,13 +5,15 @@
       "id": "esp-termostat",
       "name": "ESP Termostat",
       "category": "esp32",
-      "description": "Experimentální dvojice řídicích jednotek s vlastními teplotními sondami.",
-      "version": "0.1.0",
+      "description": "Experimentální dvojice řídicích jednotek s vlastními teplotními sondami a místní volbou češtiny nebo angličtiny. Zdrojový firmware pro T-Display, ESP32-C3 a ESP32-C6; ruční sestavení a uvedení do provozu.",
+      "version": "0.1.1",
       "kind": "link",
       "repository": "https://github.com/Jirkas-prog/esp-termostat",
-      "installUrl": "https://github.com/Jirkas-prog/esp-termostat#sestaven%C3%AD-a-nastaven%C3%AD",
+      "installUrl": "https://github.com/Jirkas-prog/esp-termostat#build-and-setup",
       "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/esp-termostat/main/store/esp-termostat/icon.png",
-      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/esp-termostat/main/store/esp-termostat/preview.jpg"
+      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/esp-termostat/main/store/esp-termostat/preview-0.1.1.jpg",
+      "nameEn": "ESP Termostat",
+      "descriptionEn": "Experimental pair of controllers with independent temperature probes and a local Czech or English interface. Source firmware for T-Display, ESP32-C3 and ESP32-C6; manual build and commissioning required."
     }
   ]
 }

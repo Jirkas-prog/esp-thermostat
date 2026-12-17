@@ -102,7 +102,7 @@ extern "C" void app_main() {
     measurementQueue=xQueueCreate(1,sizeof(Measurement)); peerQueue=xQueueCreate(1,sizeof(Frame));
     commandQueue=xQueueCreate(8,sizeof(Command)); saveQueue=xQueueCreate(1,sizeof(Stored)); savedQueue=xQueueCreate(1,sizeof(SaveResult));
     configASSERT(measurementQueue && peerQueue && commandQueue && saveQueue && savedQueue);
-    ESP_LOGI("boot","ESP TERMOSTAT 0.1.0 / %s / reset reason %d",BoardName,int(esp_reset_reason()));
+    ESP_LOGI("boot","ESP TERMOSTAT 0.1.1 / %s / reset reason %d",BoardName,int(esp_reset_reason()));
     configASSERT(xTaskCreate(control_task,"control",6144,nullptr,12,nullptr)==pdPASS);
     storage_start();
     configASSERT(xTaskCreate(link_task,"peer_link",4096,nullptr,6,nullptr)==pdPASS);

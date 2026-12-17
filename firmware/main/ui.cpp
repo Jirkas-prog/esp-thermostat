@@ -8,7 +8,8 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "font8x8_basic.h"
+#include "lcd_font.h"
+#include "ui_screen.h"
 #include <cstdio>
 #include <algorithm>
 
@@ -20,7 +21,8 @@ static int field=0;
 static Settings draft;
 static int16_t calA=0,calB=0;
 static uint32_t lastTouch=0, errorUntil=0;
-static constexpr const char *names[]={"Zapnout C","Hystereze C","Havarijni C","Min. beh s","Rucni beh s","Rozdil cidel C","Kalibrace A C","Kalibrace B C","Rele 0NC 1NO 2LAT","Impulz ms"};
+static UiLanguage draftLanguage=UiLanguage::Czech;
+static constexpr int FieldCount=11;
 static bool transfer(esp_lcd_panel_io_handle_t,esp_lcd_panel_io_event_data_t *,void *) {
     BaseType_t wake=pdFALSE; xSemaphoreGiveFromISR(drawn,&wake); return wake==pdTRUE;
 }
@@ -48,8 +50,8 @@ static uint16_t color(uint16_t rgb) { return uint16_t(rgb<<8 | rgb>>8); }
 static void line(int y,const char *text,uint16_t rgb=0xffff,int scale=1) {
     int x=4;
     while (*text && x+8*scale<=240) {
-        uint8_t c=uint8_t(*text++); if(c>127) c='?';
-        for (int row=0;row<8;++row) for(int col=0;col<8;++col) if(font8x8_basic[c][row] & (1u<<col))
+        uint32_t c=lcd_font::next(text);
+        for (int row=0;row<lcd_font::Height;++row) for(int col=0;col<8;++col) if(lcd_font::row(c,row) & (1u<<col))
             for(int a=0;a<scale;++a) for(int b=0;b<scale;++b)
                 if(y+row*scale+a<135) pixels[(y+row*scale+a)*240+x+col*scale+b]=color(rgb);
         x+=8*scale;
@@ -59,7 +61,7 @@ static int value() {
     switch(field) {
     case 0:return draft.on; case 1:return draft.hysteresis; case 2:return draft.force;
     case 3:return draft.min_on_s; case 4:return draft.manual_s; case 5:return draft.difference;
-    case 6:return calA; case 7:return calB; case 8:return draft.relay; default:return draft.pulse_ms;
+    case 6:return calA; case 7:return calB; case 8:return draft.relay; case 9:return draft.pulse_ms; default:return static_cast<int>(draftLanguage);
     }
 }
 static void adjust(int delta) {
@@ -76,13 +78,19 @@ static void adjust(int delta) {
     case 7:calB=std::clamp(n,-500,500);break;
     case 8:draft.relay=std::clamp(n,0,2);break;
     case 9:draft.pulse_ms=std::clamp(n,20,200);break;
+    case 10:draftLanguage=static_cast<UiLanguage>(std::clamp(n,0,1));break;
     }
 }
 static void unlock(uint32_t now) {
     auto s=snapshot(); draft=s.self.settings; calA=s.self.calibration; calB=s.peer.calibration;
+    draftLanguage=ui_language();
     editing=true; field=0; lastTouch=now;
 }
 static void save(uint32_t now) {
+    if (field==10) {
+        if (set_ui_language(draftLanguage)) editing=false; else errorUntil=now+3000;
+        return;
+    }
     Command c{}; bool ok=true;
     if(field==6) { c.type=CommandType::Calibration; c.calibration=calA; }
     else if(field==7) {
@@ -93,28 +101,7 @@ static void save(uint32_t now) {
 }
 static void render(uint32_t now) {
     auto s=snapshot(); memset(pixels,0,240*135*2);
-    char text[40],a[12]="--.--",b[12]="--.--";
-    if (!(s.self.faults & Sensor)) snprintf(a,sizeof(a),"%.2f",s.self.temperature/100.0);
-    if (s.peer_fresh && !(s.peer.faults & Sensor)) snprintf(b,sizeof(b),"%.2f",s.peer.temperature/100.0);
-    line(3,editing?"TERMOSTAT / NASTAVENI":"TERMOSTAT / ZAMCENO",0x07ff);
-    snprintf(text,sizeof(text),"A %s C",a);line(18,text,0xffff,2);
-    snprintf(text,sizeof(text),"B %s C",b);line(39,text,0xffff,2);
-    snprintf(text,sizeof(text),"POZADAVEK A:%s B:%s",s.self.output?"ON":"OFF",s.peer_fresh?(s.peer.output?"ON":"OFF"):"?");line(60,text,0xffe0);
-    if(editing) {
-        snprintf(text,sizeof(text),"%d/10 %s",field+1,names[field]);line(76,text,0x07ff);
-        if(field<=2 || (field>=5 && field<=7)) snprintf(text,sizeof(text),"%.2f",value()/100.0);
-        else snprintf(text,sizeof(text),"%d",value());
-        line(89,text,0xffff,2);
-        line(113,"Zamek=dalsi  Ulozit=potvrdit");
-    } else {
-        snprintf(text,sizeof(text),"SYNC:%s HA:%s/%s",s.self.faults & ConfigPending?"CEKA":"OK",s.self.delivered?"OK":"--",s.peer_fresh && s.peer.delivered?"OK":"--");line(77,text);
-        snprintf(text,sizeof(text),"ZAP %.1f VYP %.1f C",s.self.settings.on/100.0,(s.self.settings.on-s.self.settings.hysteresis)/100.0);line(93,text);
-        if(s.self.faults) { snprintf(text,sizeof(text),"ZAVADY 0x%04lX",(unsigned long)s.self.faults);line(109,text,0xf800); }
-        else line(109,"AUTO / dlouze ULOZIT = obeh");
-    }
-    if(int32_t(errorUntil-now)>0) line(125,"NEPLATNE / NEDOSTUPNE",0xf800);
-    else if(s.self.faults & NotCommissioned) line(125,"NEUVEDENO DO PROVOZU",0xf800);
-    else if(s.self.faults & HardwareChange) line(125,"RELE: NUTNY RESTART OBOU",0xf800);
+    draw_ui(s,ui_language(),editing,field,value(),draftLanguage,int32_t(errorUntil-now)>0,line);
     if(esp_lcd_panel_draw_bitmap(panel,0,0,240,135,pixels)!=ESP_OK || xSemaphoreTake(drawn,pdMS_TO_TICKS(500))!=pdTRUE) {
         screen=false; editing=false; ESP_LOGE("display","LCD failed; local control continues");
     }
@@ -134,7 +121,7 @@ static void ui_task(void *) {
                 k.stable=k.raw;
                 if(k.stable) { k.down=now; k.longDone=false; lastTouch=now; }
                 else if(!k.longDone && screen && editing) {
-                    if(i==0) field=(field+1)%10;
+                    if(i==0) field=(field+1)%FieldCount;
                     else if(i==1 || i==2) adjust(i==1?-1:1);
                     else if(i==3) save(now);
                 }
