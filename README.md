@@ -1,8 +1,8 @@
-# ESP Termostat
+# ESP Thermostat
 
-[Česky](README.cs.md) · [Project catalog](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/catalog.md)
+[Project catalog](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/catalog.md) · [Home Assistant and Zigbee2MQTT](home-assistant/README.md)
 
-Experimental redundant stove thermostat, source version **0.1.1**. Two controllers use separate DS18B20 probes and exchange status over UART. Unit A reports through Wi-Fi/MQTT; unit B uses Zigbee. This is separate from [ESP Termostat Solo](https://github.com/Jirkas-prog/esp-termostat-solo), which has one controller and two probes.
+Experimental redundant stove thermostat, source version **0.1.1**. Two controllers use separate DS18B20 probes and exchange status over UART. Unit A reports through Wi-Fi/MQTT; unit B uses Zigbee. This is separate from [ESP Thermostat Solo](https://github.com/Jirkas-prog/esp-thermostat-solo), which has one controller and two probes.
 
 ![LCD simulation in Czech and English](docs/previews/lcd-languages.png)
 
@@ -47,4 +47,4 @@ Keep the last working source/build and record settings before maintenance. Recov
 
 [VALIDATION.md](VALIDATION.md) distinguishes host tests, cross-compilation and hardware work. [CHANGELOG.md](CHANGELOG.md) records the source update. No project-wide licence has been declared for the original firmware; see [NOTICE.md](NOTICE.md) for existing third-party terms. Experimental software is not a certified heating-system protection.
 
-[Profile](https://github.com/Jirkas-prog) · [ESP32 projects](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/esp32.md) · [Solo](https://github.com/Jirkas-prog/esp-termostat-solo)
+[Profile](https://github.com/Jirkas-prog) · [ESP32 projects](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/esp32.md) · [Solo](https://github.com/Jirkas-prog/esp-thermostat-solo)

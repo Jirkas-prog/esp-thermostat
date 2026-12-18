@@ -26,13 +26,16 @@ manifest['source_sha256'] = {str(p.relative_to(root)).replace('\\', '/'): hashli
                            if p.is_file() and ('managed_components' not in p.parts) and p.name not in ('sdkconfig', 'sdkconfig.old')}
 (release / 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
 (release / 'CTI-ME.txt').write_text(
-    f'ESP TERMOSTAT 0.1.1 / {board} / {target}\n'
-    'Zkusebni firmware. Pred pripojenim ke kamnum projdi docs/UVEDENI_DO_PROVOZU.md.\n'
-    'Vychozi rele: 5V monostabilni pres MOSFET, aktivni HIGH, kontakt NC.\n'
-    'Bez commissioning je pozadavek cerpadla trvale ON. Wi-Fi neni prednastavena.\n'
-    'Tento balicek nebyl nahrany ani overeny na fyzicke desce.\n'
-    'factory.bin je pro prvni instalaci: prepisuje i oblast NVS a tim maze nastaveni a vazbu sondy.\n'
-    'Pro aktualizaci stejne tabulky oddilu na stole pouzij esp_termostat.bin na adrese 0x10000.\n'
-    f'USB: python -m esptool --chip {target} --port COMx write_flash 0x0 factory.bin\n'
-    'Port COMx nejprve identifikuj. Jiny cilovy chip je nepripustny.\n', encoding='utf-8')
+    f'ESP Thermostat 0.1.1 / {board} / {target}\n'
+    'Experimental firmware for bench testing. Before connecting it to a stove, read these files in the source repository.\n'
+    '  README.md - setup and commissioning requirements\n'
+    '  docs/ZAPOJENI.md - wiring, relay ratings and independent protection\n'
+    'The default driver uses an active-HIGH MOSFET, a monostable 5 V relay and the NC contact.\n'
+    'Until commissioning is complete, the pump request stays ON. Wi-Fi has no preset configuration.\n'
+    'This package has not been flashed or verified on a physical board.\n'
+    'Use factory.bin only for the first installation. It overwrites NVS, erasing settings and the probe binding.\n'
+    'For a bench update with the same partition layout, write esp_termostat.bin at 0x10000.\n'
+    'Before running the first-install command, identify the correct COM port and verify the target chip.\n'
+    'Never use an image intended for another chip. Replace COMx with the verified port.\n'
+    f'USB: python -m esptool --chip {target} --port COMx write_flash 0x0 factory.bin\n', encoding='utf-8')
 print(f'Packaged {release}')

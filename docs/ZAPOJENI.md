@@ -1,88 +1,99 @@
-# Zapojení — revize 1, 29. 10. 2026
+# Wiring guide — revision 1, 29 October 2026
 
-[Otevřít přehledový výkres](ZAPOJENI.svg). Výkres obsahuje konkrétní nízkonapěťové
-signály a princip silových větví. Silová část není výrobní dokumentace rozvaděče:
-chybí přesný model 5V relé, parametry čerpadla, jištění a požadavky výrobce kamen.
-Finální silové zapojení a dimenzování musí ověřit elektrikář. Během vývoje používat
-zkušební zátěž na bezpečném nízkém napětí.
+[Open the wiring overview](ZAPOJENI.svg). The drawing shows the low-voltage signals
+and the operating principle of the power circuits. It does not specify the exact
+5 V relay, pump ratings, circuit protection or stove manufacturer's requirements.
+An electrician must check the final mains wiring and component ratings before
+assembly. During development, use a test load at a safe low voltage.
 
-## 1. Dva samostatné řídicí kanály
+## 1. Two independent control channels
 
-Každý kanál: vlastní 5V zdroj → deska ESP32 → vlastní sonda → vlastní budič relé.
-Napájecí výstupy 5V zdrojů **nepropojovat**. Každá větev má své GND a 3,3 V.
-Napájení cívky nebrat z GPIO ani z 3,3V regulátoru desky. USB a externí 5V napájení
-současně používat pouze s ověřeným oddělením proti zpětnému napájení USB.
+Each channel has its own 5 V supply, ESP32 board, probe and relay driver.
+**Keep the outputs of the two 5 V supplies separate.** Each channel has its own GND
+and 3.3 V rail. Never power a coil from a GPIO pin or the board's 3.3 V regulator.
+Use USB and external 5 V power together only after verifying that the circuit
+prevents current from feeding back into USB.
 
-UART odděluje dvoukanálový digitální izolátor s jedním kanálem každým směrem,
-např. **TI ISO7721 (default HIGH, nikoliv varianta F s default LOW)**, na obou
-stranách napájený z příslušných 3,3 V. Zvolit pouzdro a modul s doloženým pinoutem.
-Na izolátoru se GND_A a GND_B nespojují. Výchozí HIGH zachová klidovou úroveň UART;
-porucha/ticho se stejně zjistí časovým limitem a zpětným echo rámcem.
+Isolate the UART with a dual-channel digital isolator that has one channel in each
+direction. One example is the **TI ISO7721 with a HIGH default output**. Avoid the
+F variant, which defaults to LOW. Power each side from its own 3.3 V rail and use
+a package and module with a documented pinout. Keep GND_A and GND_B separate at
+the isolator. A HIGH default preserves the idle UART level. The timeout and echo
+frame checks still detect a fault or loss of communication.
 
-Pro krátké spojení v jedné skříni:
+Use the following connections for a short link within a single enclosure.
 
-| Strana A | Směr přes izolátor | Strana B |
+| Side A | Direction through the isolator | Side B |
 |---|---|---|
 | GPIO21 TX | A → B | GPIO17 RX (XIAO D7) |
 | GPIO22 RX | A ← B | GPIO16 TX (XIAO D6) |
-| 3V3_A / GND_A | napájení levé strany | žádný přímý vodič na GND_B |
-| žádný přímý vodič na 3V3_B | napájení pravé strany | 3V3_B / GND_B |
+| 3V3_A / GND_A | Left-side supply | No direct connection to GND_B |
+| No direct connection to 3V3_B | Right-side supply | 3V3_B / GND_B |
 
-Obě strany blokovat 100 nF u napájecích pinů. Pro delší kabel mimo skříň použít
-vhodný **galvanicky oddělený plně duplexní RS-422** převod UART a jeho zakončení;
-nejde o firmware pro polo-duplexní RS-485 s automaticky předpokládaným DE.
-Přímý společný GND UART je možný pro test, ale snižuje oddělení napájecích poruch.
+Place a 100 nF decoupling capacitor at the supply pins on each side. For a longer
+cable outside the enclosure, use a suitable **galvanically isolated full-duplex
+UART-to-RS-422 converter** with the correct termination. The firmware does not
+provide DE control for half-duplex RS-485. A direct UART link with a shared ground
+is possible for testing, but reduces isolation between supply faults.
 
-## 2. Konkrétní GPIO
+## 2. GPIO assignments
 
-Čísla jsou **GPIO čipu**, nikoliv pořadí vývodů konektoru. U T-Display se používá
-původní deska, nikoliv T-Display-S3. Před montáží ověř potisk svého kusu.
+All numbers refer to **chip GPIOs**, independent of the order of the connector pins.
+Use the original T-Display. The T-Display-S3 has a different pinout. Check the
+markings on your board before assembly.
 
-| Funkce | T-Display A | XIAO C6 B | C3-DevKitM-1 A (alternativa) |
+| Function | T-Display A | XIAO C6 B | C3-DevKitM-1 A (alternative) |
 |---|---:|---:|---:|
 | DS18B20 DATA | 27 | 0 / D0 | 3 |
-| Relé IN / H-můstek IN1 | 25 | 1 / D1 | 4 |
-| H-můstek IN2 | 26 | 2 / D2 | 5 |
-| H-můstek nSLEEP / pulzní EN | 17 | 21 / D3 | 6 |
-| UART TX k druhé desce | 21 | 16 / D6 | 20 |
-| UART RX od druhé desky | 22 | 17 / D7 | 21 |
-| Externí watchdog WDI | 13 | 18 / D10 | 7 |
-| TTP224 Q1 zámek | 32 | — | — |
+| Relay IN / H-bridge IN1 | 25 | 1 / D1 | 4 |
+| H-bridge IN2 | 26 | 2 / D2 | 5 |
+| H-bridge nSLEEP / pulse EN | 17 | 21 / D3 | 6 |
+| UART TX to the other board | 21 | 16 / D6 | 20 |
+| UART RX from the other board | 22 | 17 / D7 | 21 |
+| External watchdog WDI | 13 | 18 / D10 | 7 |
+| TTP224 Q1 lock | 32 | — | — |
 | TTP224 Q2 − | 33 | — | — |
 | TTP224 Q3 + | 36 | — | — |
-| TTP224 Q4 uložit | 39 | — | — |
+| TTP224 Q4 save | 39 | — | — |
 
-LCD T-Display je již připojený: MOSI19, CLK18, CS5, DC16, RESET23, BL4.
-GPIO34 měří napájení desky; GPIO35/0 jsou vestavěná tlačítka a nejsou použita
-pro TTP224. GPIO3 a GPIO14 na XIAO C6 patří RF přepínači; firmware je obsluhuje.
-U C3 je konzole přes nativní USB Serial/JTAG, GPIO20/21 jsou vyhrazené druhé desce.
+The T-Display LCD is already wired to MOSI19, CLK18, CS5, DC16, RESET23 and BL4.
+GPIO34 measures the board supply. GPIO35/0 serve the built-in buttons and are
+unavailable for the TTP224. On the XIAO C6, the firmware controls the RF switch
+on GPIO3 and GPIO14. On the C3, the console runs over native USB Serial/JTAG,
+leaving GPIO20/21 dedicated to the other board.
 
-## 3. DS18B20 — každá sonda jen k jedné desce
+## 3. DS18B20 probes
 
-- VCC červená → **3,3 V příslušné desky**; GND černá → její GND.
-- DATA žlutá → GPIO DATA z tabulky. Barvy na skutečné sondě ověřit.
-- DATA → pull-up přibližně 4,7 kΩ → stejné 3,3 V. Adaptér už může odpor obsahovat;
-  ověřit osazení a zbytečně nezdvojovat. Žádný pull-up na 5 V.
-- Použít všechny tři vodiče; parazitní napájení není podporováno.
-- DQ vést krátce, mimo spínané silové kabely. 100 nF u adaptéru VCC–GND.
-- Firmware dovoluje přesně jedno čidlo na sběrnici, kontroluje CRC, připoutá ROM
-  identitu a vyžaduje tři platná měření po chybě. Výchozí hodnota 85 °C po resetu
-  není přijata bez dokončené konverze a platné provozní značky v TH/TL.
+Connect each probe to just one board.
 
-Čip má rozsah −55 až +125 °C; samotný údaj „vodotěsný“ **nepotvrzuje** teplotní,
-tlakovou ani dlouhodobou odolnost kabelu, těsnění a sondy v konkrétním výměníku.
-Použít vhodnou jímku a doložené limity kompletní sondy. Sonda do vody není sonda
-pro měření plamene, spalin nebo povrchu kamen o stovkách stupňů.
+- Connect red VCC to **that board's 3.3 V rail** and black GND to its ground.
+- Connect yellow DATA to the DATA GPIO in the table. Check the actual wire colors.
+- Pull DATA up to the same 3.3 V rail through about 4.7 kΩ. Check whether the
+  adapter already has a pull-up before fitting another one. Never pull up to 5 V.
+- Use all three wires. The firmware does not support parasitic power.
+- Keep DQ short and away from switched power cables. Fit 100 nF between VCC and
+  GND at the adapter.
+- The firmware allows exactly one sensor per bus, checks the CRC, binds the
+  sensor's ROM ID and requires three valid readings after a fault. It rejects the
+  85 °C reset value unless a conversion has finished and the TH/TL registers
+  contain a valid operating marker.
 
-## 4. Preferované klasické 5V relé
+The chip is rated for −55 to +125 °C. A “waterproof” label **does not establish**
+the temperature, pressure or long-term durability limits of the cable, seal and
+probe in your heat exchanger. Use a suitable thermowell and check the documented
+limits of the complete probe. A water probe is unsuitable for flames, flue gases
+or stove surfaces that reach hundreds of degrees.
 
-Na každé desce samostatně, pro holé relé nebo elektricky ekvivalentní budič:
+## 4. Preferred 5 V monostable relay
+
+Use a separate circuit on each board. The diagram shows a bare relay and can also
+be implemented with an electrically equivalent driver.
 
 ```text
-+5V_i ---- cívka K_i ---- drain Q_i (logic-level N-MOSFET)
++5V_i ---- coil K_i ----- drain Q_i (logic-level N-MOSFET)
   |                       source ---- GND_i
   +----|<|-----------------+
-       D_i: katoda +5 V, anoda drain
+       D_i: cathode at +5 V, anode at drain
 
 GPIO RELAY1 ---- 100 ohm ---- gate Q_i
                               |
@@ -91,91 +102,105 @@ GPIO RELAY1 ---- 100 ohm ---- gate Q_i
                              GND_i
 ```
 
-Q musí mít doložený nízký RDS(on) při 2,5–3,3 V, správné VDS a rezervu pro proud
-cívky. Ochranná dioda musí snést proud cívky a její energii; přesný typ vybrat podle
-relé. Pro rychlé odpadnutí může projektant zvolit diodu se Zenerovou svorkou místo
-samotné diody. Přidat lokální filtraci 5 V (např. 100 nF + vhodná kapacita podle
-zdroje a měření). Nezaměnit ochrannou diodu cívky s odrušením kontaktů pro motor.
+Choose Q with a documented low RDS(on) at 2.5–3.3 V, a suitable VDS rating and
+enough margin for coil current. Select the flyback diode for the relay's coil
+current and stored energy. For faster release, the designer may use a diode with
+a Zener clamp in place of a simple diode. Add local filtering on the 5 V rail,
+such as 100 nF plus bulk capacitance chosen according to the supply and measured
+behavior. The coil flyback diode and motor contact suppression serve different
+purposes.
 
-V režimu `relay_mode=0` (výchozí): HIGH → cívka přitažena → NC rozpojen → tato
-větev čerpadlo nenapájí. LOW nebo neaktivní GPIO → cívka odpadlá → NC sepnut.
-Oba NC kontakty jsou **paralelně**: čerpadlo stojí jen tehdy, když obě desky
-vědomě přitáhnou své cívky. Režim `1` používá NO kontakt; ztráta napájení pak
-čerpadlo přes danou větev nespustí a nedoporučujeme jej pro tuto instalaci.
+In the default `relay_mode=0`, HIGH energizes the coil, opens the NC contact and
+cuts power to the pump through that branch. LOW or an inactive GPIO releases the
+coil and closes the NC contact. The two NC contacts are **in parallel**. The pump
+stops only when both boards deliberately energize their coils. Mode `1` uses the
+NO contact. A power failure then leaves that branch unable to start the pump, so
+this mode is unsuitable for the installation described here.
 
-Běžné hotové „Arduino reléové moduly 5 V“ bývají aktivní LOW a jejich optočlen
-nemusí znamenat galvanické oddělení. **Bez ověření nejsou záměnou za tento budič.**
-Klasické relé znamená napětí cívky 5 V, nikoliv povolení 5V logiky na ESP32.
+Many off-the-shelf “5 V Arduino relay modules” are active LOW. An optocoupler
+alone does not guarantee galvanic isolation. **Verify the module before using it
+in place of this driver.** The 5 V rating applies to the coil. ESP32 logic still
+requires 3.3 V.
 
-## 5. Silový princip (stejný chráněný okruh)
+## 5. Mains circuit principle
+
+All branches share the same protected circuit.
 
 ```text
-L z UPS -- jištění --+-- COM K_A / NC --+-- L čerpadla
-                    +-- COM K_B / NC --+
-                    +-- havarijní T ---+   T sepne při vysoké teplotě
-                    +-- ruční ON -----+   AUTO / trvalý ON, žádné vzdálené OFF
-N z téhož okruhu -------------------------- N čerpadla
-PE --------------------------------------- PE čerpadla (nepřerušovaný)
+L from UPS -- protection --+-- COM K_A / NC --+-- Pump L
+                          +-- COM K_B / NC --+
+                          +-- emergency T ---+   T closes at high temperature
+                          +-- manual ON -----+   AUTO / always ON, no remote OFF
+N from the same circuit ------------------------- Pump N
+PE ---------------------------------------------- Pump PE (uninterrupted)
 ```
 
-Kontakty paralelně **nezvyšují garantovaný proud**: každé relé musí samostatně
-zvládnout celý motorový proud i rozběh. Označení 5/10 A pro odporovou zátěž
-negarantuje vhodnost pro motor ani elektronické oběhové čerpadlo s nárazovým
-proudem. Oba COM musí pocházet ze stejného jištěného okruhu a fáze; nikdy z různých
-zdrojů/fází. Žádné propojení 230 V s GND. Havarijní kontakt a ruční bypass také
-musí odpovídat motorové zátěži. Společný stykač vložený za obě relé je další
-společný bod poruchy, který musí návrh zohlednit.
+Parallel contacts **do not increase the guaranteed current rating**. Each relay
+must carry the full motor current, including startup, on its own. A 5/10 A
+resistive load rating does not establish suitability for a motor or an electronic
+circulation pump with high inrush current. Both COM terminals must use the same
+protected circuit and phase. Never mix sources or phases. Never connect 230 V to
+GND. Rate the emergency contact and manual bypass for the motor load too. A single
+contactor downstream of both relays creates another common point of failure that
+the design must address.
 
-Externí watchdog má po ztrátě WDI vypnout cívku NC relé hardwarově, např. přes
-hradlo `CMD AND WD_OK` před MOSFETem. WDI mění stav každých 100 ms až po regulačním
-kroku. Zvolit přibližně sekundový timeout a ověřit chování při startu, brownoutu,
-zkratu WDI a trvale HIGH/LOW. Firmware samotný nedokáže emulovat tento nezávislý
-hardware. Watchdog resetu nenahradí nezávislý termostat ani odvod tepla.
+If WDI stops toggling, the external watchdog must cut power to the NC relay coil
+in hardware. One option is a `CMD AND WD_OK` gate ahead of the MOSFET. WDI changes
+state every 100 ms only after a control step. Set a timeout of about one second
+and check startup, brownout, a short on WDI and a signal stuck HIGH or LOW. The
+firmware cannot emulate this independent hardware. A reset watchdog cannot
+replace an independent thermostat or a means of dissipating heat.
 
-## 6. Alternativa: bistabilní PE014F12
+## 6. Alternative PE014F12 latching relay
 
-**PE014F12 má jednu polarizovanou 12V cívku, není to 5V relé.** Výrobce uvádí
-650 Ω, 222 mW, minimální impulz 20 ms a zatěžovatel <10 %. Výchozí firmware
-používá 50 ms, povoluje 20–200 ms a nejméně 2,1 s mezi impulzy. Při startu pošle
-SET/ON, protože polohu bez pomocného kontaktu nezná. Zda kontakt opravdu přepnul,
-nedokáže potvrdit. Při resetu/výpadku během pulzu zůstává výsledek neznámý.
+**The PE014F12 has one polarized 12 V coil. A 5 V supply is unsuitable.** The
+manufacturer specifies 650 Ω, 222 mW, a minimum 20 ms pulse and a duty cycle below
+10%. The firmware defaults to 50 ms, accepts 20–200 ms and enforces at least 2.1 s
+between pulses. It sends SET/ON at startup because it cannot determine the contact
+position without an auxiliary contact. It cannot confirm that the contact moved.
+A reset or power loss during a pulse leaves the result unknown.
 
-DRV8833 je referenční můstek ze světýlek a má napájení **2,7–10,8 V**. Není
-vhodný pro připojení 12 V. Ani napájení PE014F12 sníženým napětím není spolehlivá
-náhrada správného budiče v celém teplotním rozsahu. Pro PE014F12 lze zvolit např.
-**DRV8871** (provoz 6,5–45 V, IN1/IN2 kompatibilní s 3,3V logikou), 12V zdroj a
-ověřený modul; konkrétní ILIM, blokování a ochrany osadit dle datasheetu.
+The DRV8833 used in the lights project operates at **2.7–10.8 V**. Never connect
+it to 12 V. Running the PE014F12 at reduced voltage cannot guarantee operation
+across the full temperature range. One option for the PE014F12 is a **DRV8871**
+on a verified module with a 12 V supply. Its operating range is 6.5–45 V and its
+IN1/IN2 inputs accept 3.3 V logic. Select ILIM, decoupling and protection
+components according to the data sheet.
 
-| Signál | DRV8833 pro vhodné nízkonapěťové relé | DRV8871 pro PE014F12 |
+| Signal | DRV8833 with a suitable low-voltage relay | DRV8871 with PE014F12 |
 |---|---|---|
 | RELAY1 | AIN1 | IN1 |
 | RELAY2 | AIN2 | IN2 |
-| RELAY_ENABLE | nSLEEP | externí hardwarová pulzní brána; DRV8871 nemá nSLEEP pin |
-| Výstupy | AOUT1/AOUT2 mezi cívku | OUT1/OUT2 mezi A1/A2 cívky |
-| Napájení | podle cívky, max. 10,8 V | 12 V, zvlášť měnič 5 V pro desku |
+| RELAY_ENABLE | nSLEEP | External hardware pulse gate. The DRV8871 has no nSLEEP pin. |
+| Outputs | AOUT1/AOUT2 across the coil | OUT1/OUT2 to coil terminals A1/A2 |
+| Supply | Match the coil, 10.8 V maximum | 12 V, separate 5 V converter for the board |
 
-IN1=1, IN2=0 je ON; opačná polarita OFF; obě nuly odpojí buzení. U PE014F12
-varianta F: kladné A1 / záporné A2 znamená SET, opačně RESET. COM–NO pak použít
-jako větev ON. Orientaci a číslování pinů ověřit podle **pohledu zespodu**
-v datasheetu, nikoliv podle domnělého pořadí pinů hotového modulu.
+IN1=1 and IN2=0 select ON. Reverse the polarity for OFF. Setting both to zero
+disables the drive. On the F variant of the PE014F12, positive A1 and negative A2
+select SET. Reverse them for RESET. Use COM–NO for the ON branch. Verify pin
+orientation and numbering against the **bottom view** in the data sheet before
+connecting a module.
 
-Na vstupy 10k pull-down. Cívka patří **mezi oba výstupy**, nikoliv proti GND.
-Přes obousměrně buzenou cívku se **nesmí připojit obyčejná jednosměrná ochranná
-dioda** jako u monostabilního relé. Použít ochrany H-můstku dle výrobce.
-Hardwarový monostabilní omezovač má nezávisle omezit buzení; softwarový časovač
-nepokrývá poruchu CPU/hodin. Bistabilní větev musí mít nezávislý termostat,
-protože ztráta 12 V při OFF nepřejde sama do ON.
+Fit 10 kΩ pull-downs on the inputs. Connect the coil **between the two outputs**
+and keep it isolated from GND. **Never place a conventional unidirectional
+flyback diode across a bidirectionally driven coil.** Use the H-bridge protection
+recommended by the manufacturer. A hardware one-shot must limit the drive time
+independently because a software timer cannot cover a CPU or clock failure.
+A latching branch needs an independent thermostat. Losing 12 V while the relay is
+OFF cannot switch it back ON.
 
-## 7. TTP224 a tištěné pouzdro
+## 7. TTP224 and printed enclosure
 
-TTP224 napájet 3,3 V, Q1–Q4 zapojit dle tabulky, každý vstup doplnit 10k pull-down
-do GND_A. GPIO36/39 žádné interní pull-down nemají. Nastavit **momentové výstupy,
-aktivní HIGH, nikoliv toggle**. S modulem v jiném režimu není ovládání kompatibilní.
-Výrobce modulu uvádí odezvu 60–200 ms; firmware přidává 60ms filtr.
+Power the TTP224 from 3.3 V and connect Q1–Q4 as shown in the GPIO table. Add a
+10 kΩ pull-down from each input to GND_A. GPIO36/39 have no internal pull-downs.
+Select **momentary, active-HIGH outputs** and disable toggle mode. The controls
+require this configuration. The module manufacturer specifies a response time of
+60–200 ms. The firmware adds a 60 ms filter.
 
-Na čelo vytisknout zámek, −, + a uložit. Tloušťku nevodivé stěny nad ploškami
-ověřit prakticky s konkrétním materiálem a vlhkostí; nezačínat hotovou silnou stěnou
-bez zkoušky. Nepoužívat vodivý filament nad elektrodami. Desku a kabely pevně
-uchytit, chránit před kondenzací a dotykovým modulem neoddělovat síťovou část.
-3D výtisk sám o sobě není certifikované elektrické/požární pouzdro. Síťové svorky
-a jištění patří do odpovídající oddělené krabice.
+Mark the front panel with lock, −, + and save symbols. Test the thickness of the
+nonconductive wall over the pads using the actual material and expected humidity
+before printing a thick front panel. Keep conductive filament away from the
+electrodes. Secure the board and cables and protect them against condensation.
+The touch module cannot serve as a mains isolation barrier. A 3D print alone
+provides no certified electrical or fire protection. Put mains terminals and
+circuit protection in a separate, appropriately rated enclosure.

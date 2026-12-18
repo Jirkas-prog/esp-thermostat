@@ -1,45 +1,50 @@
-# ESP Termostat
+# ESP Thermostat
 
-Experimentální redundantní termostat: dvě jednotky, DS18B20, UART a Wi-Fi/MQTT nebo Zigbee.
+[Project catalog](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/catalog.md) · [Home Assistant and Zigbee2MQTT](home-assistant/README.md)
 
-![Simulace LCD v češtině a angličtině](docs/previews/lcd-languages.png)
+Experimental redundant stove thermostat, source version **0.1.1**. Two controllers use separate DS18B20 probes and exchange status over UART. Unit A reports through Wi-Fi/MQTT; unit B uses Zigbee. This is separate from [ESP Thermostat Solo](https://github.com/Jirkas-prog/esp-thermostat-solo), which has one controller and two probes.
 
-_Skutečné vykreslování LCD se smyšlenými hodnotami. Elektrické připojení popisuje [schéma zapojení](docs/ZAPOJENI.svg)._
+![LCD simulation in Czech and English](docs/previews/lcd-languages.png)
 
-[Úplný katalog projektů](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/catalog.cs.md)
+Actual LCD renderer with synthetic readings. See the [wiring diagram](docs/ZAPOJENI.svg) and [pin descriptions](docs/ZAPOJENI.md).
 
-## Sestavení a nastavení
+| Build profile | Board | Role |
+| --- | --- | --- |
+| `tdisplay` | Original LILYGO / TTGO T-Display, ESP32, ST7789 135 × 240 | Unit A, LCD and touch keypad |
+| `c3` | Espressif ESP32-C3-DevKitM-1 | Alternative unit A, no integrated LCD/keypad |
+| `c6` | Seeed Studio XIAO ESP32-C6 | Unit B, Zigbee |
 
-ESP-IDF 5.3.1; profily jsou ve firmware/sdkconfig.defaults*. Host testy: tools/test.ps1. Jde o vývojovou verzi pro ověření na stole, nikoli certifikovanou ochranu topného systému. Před připojením výkonové části ověřte elektrické zapojení a nezávislé ochrany.
+The T-Display S3 is not compatible with this pin profile. Keep the two units' settings and wiring separate from Solo.
 
-## Obsah repozitáře
+<a id="sestavení-a-nastavení"></a>
+## Build and setup
 
-Zdrojové kódy, konfigurace sestavení a dostupné testy. Soukromé přístupy, záznamy instalací, zálohy zařízení a dříve sestavené binární soubory sem nepatří. Příklady vyplňte vlastními údaji až místně.
+Use ESP-IDF **5.3.1** with its matching compiler/Python environment. On Windows, the scripts also expect PowerShell 7; host tests require Visual Studio C++ Build Tools, Node.js, and Python with PyYAML. `tools/build.ps1` accepts `-IdfPath`, `-ToolsPath`, `-PythonEnv` and `-StageRoot` for other installations. Builds use a project-local staging directory and do not upload anything.
 
-Původní zdrojový snímek byl uložen 1. 11. 2026; aktuální změny uvádí [CHANGELOG.md](CHANGELOG.md). Stav konkrétních kontrol je uveden v `VALIDATION.md`; nahrání zdrojů neznamená nové ověření na fyzickém zařízení.
+```powershell
+./tools/test.ps1
+./tools/build.ps1 -Board tdisplay
+./tools/build.ps1 -Board c3
+./tools/build.ps1 -Board c6
+python tools/verify_release.py
+```
 
-## Další projekty
+Local outputs are under `releases/0.1.1/<profile>/`; they are not downloadable prebuilt releases. This repository distributes source and installation instructions. Inspect `firmware/main/board.h`, the wiring diagram and `firmware/sdkconfig.defaults*` before connecting hardware. Configure credentials only locally; do not commit them. MQTT identifiers and protocol values are not translated.
 
-[Přehled projektů Jirkas-prog](https://github.com/Jirkas-prog) · [Home Assistant doplňky](https://github.com/Jirkas-prog/home-assistant-addons)
+First installation uses the matching locally built factory image and the correct target chip. `factory.bin` starts at address `0x0` and overwrites NVS, including settings and probe binding. A bench update with the unchanged partition table writes only `esp_termostat.bin` at `0x10000`; retain NVS. Choose and verify the serial port yourself. C3 and C6 images cannot be exchanged.
 
-## Jazyk a aktuální verze
+Before commissioning, independently verify probe identity, readings, relay polarity, peer-loss behaviour and physical protections. The default NC relay profile requests circulation on faults and before commissioning. No firmware can guarantee circulation through failed power, wiring, relays or a failed pump. This version has not been installed on hardware as part of the current validation.
 
-[English](README.md) · Verze zdrojů **0.1.1**. Aktuální výsledky sestavení a simulací jsou v [VALIDATION.md](VALIDATION.md).
+## Language
 
-Jazyk LCD vyberte po odemčení v položce 11/11 a potvrďte tlačítkem Uložit. Příkaz konzole `{"language":"cs"}` nebo `{"language":"en"}` funguje i na deskách bez displeje. Jazyk je místní, uložený odděleně od regulace a neposílá se druhé jednotce.
+Hold the keypad lock for two seconds to enter settings. Use the lock key to reach **11/11 Language / Jazyk**, choose with −/+, then Save. A console command `{"language":"cs"}` or `{"language":"en"}` also selects the language. The default is Czech. The choice survives restart in its own NVS namespace; it does not change control thresholds, calibration, revision or the peer's language. Display text supports Czech accents and uses a decimal comma in Czech, a point in English.
 
-Sestavení: `./tools/build.ps1 -Board tdisplay` (nebo `c3`, `c6`). Testy: `./tools/test.ps1`. Závislosti a postup prvního nahrání i obnovy popisuje [anglický návod](README.md#build-and-setup).
+## Recovery and removal
 
-## Instalace, aktualizace a obnova
+Keep the last working source/build and record settings before maintenance. Recover on an isolated bench with a known matching application image and the original partition table. Do not erase NVS unless deliberately returning to initial setup. A full factory write requires repeating probe binding, calibration and commissioning. Before removing the controller or its firmware, restore an independently functioning pump-control arrangement. There is no certified safety or unattended update claim.
 
-Jednotka A může být původní LILYGO / TTGO T-Display (ESP32, ST7789 135 × 240) nebo ESP32-C3-DevKitM-1 bez integrovaného displeje. Jednotka B používá Seeed Studio XIAO ESP32-C6 a Zigbee. T-Display S3 vyžaduje jiný profil. Nastavení ani topologii nezaměňujte s [variantou Solo](https://github.com/Jirkas-prog/esp-termostat-solo/blob/main/README.cs.md).
+## Validation and terms
 
-Na Windows potřebujete PowerShell 7, ESP-IDF 5.3.1 s odpovídajícím kompilátorem/Pythonem; pro testy Visual Studio C++ Build Tools, Node.js a PyYAML. Cesty sestavení lze určit parametry `-IdfPath`, `-ToolsPath`, `-PythonEnv`, `-StageRoot`. Výstupy vznikají pod `releases/0.1.1/<profil>/`; sestavení nic nenahrává. Kontrolu obrazů provede `python tools/verify_release.py`.
+[VALIDATION.md](VALIDATION.md) distinguishes host tests, cross-compilation and hardware work. [CHANGELOG.md](CHANGELOG.md) records the source update. No project-wide licence has been declared for the original firmware; see [NOTICE.md](NOTICE.md) for existing third-party terms. Experimental software is not a certified heating-system protection.
 
-První instalace používá odpovídající `factory.bin` na adrese `0x0` a přepíše i NVS, kalibrace a vazbu sondy. Aktualizace stejné tabulky oddílů na odděleném stole zapisuje pouze `esp_termostat.bin` na `0x10000`. Ověřte správný čip i port; obrazy C3 a C6 nelze zaměnit. Přístupy nastavujte pouze místně. Před uvedením do provozu ověřte sondy, polaritu relé, výpadek druhé jednotky a fyzické ochrany.
-
-Uchovejte předchozí funkční sestavení a záznam nastavení. Obnovu proveďte na odděleném stole se správným obrazem a původní tabulkou oddílů; NVS nemažte, pokud nechcete úplné nové nastavení. Tovární zápis vyžaduje znovu provést vazbu sond, kalibraci a uvedení do provozu. Před odstraněním řídicí jednotky obnovte nezávislé funkční ovládání čerpadla. Tento kanál poskytuje zdroje, nikoli předem sestavené balíčky.
-
-## Podmínky použití
-
-Experimentální projekt vyžaduje samostatné mechanické a elektrické ochrany topení. Veřejný zdroj není certifikace ani záruka spolehlivosti. Tento repozitář zatím neurčuje společnou licenci vlastního kódu; zveřejnění samo neuděluje obecné oprávnění k dalšímu šíření. Licence použitých ikon a fontu najdete v [NOTICE.md](NOTICE.md).
+[Profile](https://github.com/Jirkas-prog) · [ESP32 projects](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/esp32.md) · [Solo](https://github.com/Jirkas-prog/esp-thermostat-solo)
